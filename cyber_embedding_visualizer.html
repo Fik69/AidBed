@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber-Embedding Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000; /* AMOLED Black */
+            color: #CCEEFF; /* Light cyber blue */
+        }
+        .font-mono {
+            font-family: 'Roboto Mono', monospace;
+        }
+        /* Cyberpunk JSON colors */
+        .json-key { color: #FF00FF; /* Bright Magenta */ }
+        .json-string { color: #00FF00; /* Acid Green */ }
+        .json-number { color: #00F0FF; /* Electric Blue */ }
+        .json-brace { color: #888888; } /* Slightly lighter grey for structure */
+        .smooth-transition { transition: all 0.3s ease-in-out; }
+
+        /* Cyberpunk Math Highlighting */
+        .math-highlight { color: #FF8C00; font-weight: 700; } /* Electric Orange for results */
+        .math-operator { color: #00F0FF; font-weight: 600; } /* Electric Blue for operators */
+        .math-vector { color: #00FF00; font-weight: 500; } /* Acid Green for vector values */
+        .math-expression { color: #CCEEFF; } /* Default expression text */
+
+        /* Vector Display */
+        .vector-cell {
+            width: 40px; height: 30px; display: inline-block; text-align: center; line-height: 30px;
+            margin: 2px; border-radius: 4px;
+            background-color: #1a1a1a; /* Darker background for cells */
+            color: #00F0FF; /* Electric Blue text */
+            font-size: 12px;
+            border: 1px solid #333; /* Subtle border */
+            box-shadow: 0 0 5px rgba(0, 240, 255, 0.2); /* Subtle glow */
+        }
+        .vector-container {
+            max-height: 200px; overflow-y: auto;
+            border: 1px solid #333;
+            box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.1);
+            background-color: #0a0a0a; /* Ensure consistency with calculation steps */
+        }
+        .dim-label { font-size: 10px; color: #64748b; }
+
+        /* Calculation Step Styling */
+        .calculation-step {
+            margin-bottom: 15px; padding: 15px;
+            background-color: #0a0a0a; /* Very dark grey background */
+            border-radius: 8px;
+            border: 1px solid #333; /* Subtle border */
+            box-shadow: 0 0 10px rgba(255, 0, 255, 0.1); /* Subtle magenta glow */
+        }
+        .calculation-step h4 { color: #FF00FF; margin-bottom: 10px; font-weight: 600; } /* Magenta headings */
+        .calculation-step h5 { color: #00F0FF; margin-bottom: 5px; } /* Electric blue subheadings */
+        .calculation-step div.font-mono {
+            background-color: #1a1a1a; /* Even darker for code blocks */
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px dashed #333;
+            box-shadow: inset 0 0 5px rgba(0, 240, 255, 0.1);
+        }
+
+        /* Input/Button Styling */
+        textarea {
+            background-color: #1a1a1a;
+            border-color: #333;
+            color: #CCEEFF;
+        }
+        textarea:focus {
+            border-color: #00F0FF;
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+        }
+        button {
+            text-shadow: 0 0 5px currentColor; /* Subtle text glow */
+        }
+        button.bg-cyan-600 {
+            background-color: #00F0FF; /* Electric Blue */
+            color: #000000;
+        }
+        button.bg-cyan-600:hover {
+            background-color: #00C0D0;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.7);
+        }
+        button.bg-fuchsia-600 {
+            background-color: #FF00FF; /* Bright Magenta */
+            color: #000000;
+        }
+        button.bg-fuchsia-600:hover {
+            background-color: #D000D0;
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.7);
+        }
+        /* Similarity score text */
+        #similarity-score {
+            color: #FF00FF; /* Magenta */
+            text-shadow: 0 0 10px rgba(255, 0, 255, 0.8);
+        }
+        /* Similarity bar */
+        #similarity-bar {
+            background-color: #00F0FF; /* Electric Blue */
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+        }
+        /* Prose styling for dark background */
+        .prose h4 {
+            color: #FF00FF; /* Magenta */
+            font-weight: 600;
+        }
+        .prose strong {
+            color: #00F0FF; /* Electric Blue */
+        }
+        .prose p {
+            color: #zinc-400; /* Light text for readability */
+        }
+    </style>
+</head>
+<body class="text-cyan-200">
+
+    <div class="container mx-auto px-4 py-8 md:py-12 max-w-7xl">
+        <header class="text-center mb-10 md:mb-16">
+            <h1 class="text-4xl md:text-5xl font-bold text-fuchsia-400">Cyber-Embedding Visualizer</h1>
+            <p class="mt-4 text-lg text-zinc-400 max-w-3xl mx-auto">Dive into the matrix of meaning: an interactive tool to understand how text becomes glowing numerical vectors in a cyberpunk reality.</p>
+        </header>
+
+        <main>
+            <section id="generator" class="bg-zinc-900 p-6 md:p-8 rounded-2xl shadow-lg border border-cyan-700 mb-12">
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="flex flex-col">
+                        <h2 class="text-2xl font-semibold text-fuchsia-400 mb-4">1. Generate a Cyber-Embedding</h2>
+                        <p class="text-zinc-400 mb-4">Input any data stream (text). We'll convert it to a numerical vector using a deterministic algorithm, generating a consistent output for identical inputs. Observe the digital signature below.</p>
+                        <div class="flex-grow flex flex-col">
+                           <textarea id="text-input" class="w-full flex-grow p-4 border border-zinc-700 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 smooth-transition resize-none" rows="8">A quick brown fox jumps over the lazy dog.</textarea>
+                        </div>
+                        <button id="embed-button" class="mt-4 w-full bg-cyan-600 text-black font-semibold py-3 px-6 rounded-lg hover:bg-cyan-700 active:scale-95 smooth-transition">
+                            Generate Cyber-Embedding
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col">
+                        <h3 class="text-xl font-semibold text-fuchsia-400 mb-4">Vector Data Stream</h3>
+                        <div id="vector-container" class="vector-container bg-zinc-950 p-4 rounded-lg border border-zinc-700 font-mono text-sm">
+                            <p class="text-zinc-500">Your vector will materialize here.</p>
+                        </div>
+                        <div class="mt-4 flex justify-between">
+                            <span class="text-sm text-zinc-500">Vector dimensions: <span id="dimension-count">0</span></span>
+                            <span class="text-sm text-zinc-500">Magnitude: <span id="magnitude">0.00</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="explanation" class="mt-8 text-zinc-400 hidden prose max-w-none">
+                    <h4>What is this vector?</h4>
+                    <p>This is a numerical representation of your data. In advanced AI systems, embeddings are generated by neural nets that map semantically similar inputs to proximate locations in a high-dimensional meaning-space. Our simplified simulation employs a deterministic algorithm for demonstration purposes, ensuring consistent vector generation.</p>
+                </div>
+            </section>
+            
+            <section id="similarity" class="bg-zinc-900 p-6 md:p-8 rounded-2xl shadow-lg border border-cyan-700">
+                <h2 class="text-2xl font-semibold text-fuchsia-400 mb-4 text-center">2. Analyze Semantic Proximity</h2>
+                <p class="text-zinc-400 mb-8 max-w-3xl mx-auto text-center">The true power of embeddings lies in their ability to quantify semantic meaning. Data streams with similar conceptual content should yield similar vectors. Input two text sequences below to compare their vectorial proximity.</p>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <label for="text-input-a" class="font-medium text-fuchsia-300 mb-2 block">Data Stream A</label>
+                        <textarea id="text-input-a" class="w-full p-4 border border-zinc-700 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 smooth-transition" rows="5">The king sits on the throne.</textarea>
+                        <div class="mt-2 text-sm text-zinc-500">Vector magnitude: <span id="magnitude-a">0.00</span></div>
+                    </div>
+                    <div>
+                        <label for="text-input-b" class="font-medium text-fuchsia-300 mb-2 block">Data Stream B</label>
+                        <textarea id="text-input-b" class="w-full p-4 border border-zinc-700 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 smooth-transition" rows="5">The queen is on her chair.</textarea>
+                        <div class="mt-2 text-sm text-zinc-500">Vector magnitude: <span id="magnitude-b">0.00</span></div>
+                    </div>
+                </div>
+                 
+                <div class="mt-8 text-center">
+                    <button id="similarity-button" class="bg-fuchsia-600 text-black font-semibold py-3 px-8 rounded-lg hover:bg-fuchsia-700 active:scale-95 smooth-transition">
+                        Calculate Proximity Score
+                    </button>
+                </div>
+                
+                <div id="calculation-steps" class="mt-8 space-y-4 hidden">
+                    <div class="calculation-step">
+                        <h4 class="font-semibold text-fuchsia-400 mb-2">Step 1: Dot Product Computation</h4>
+                        <div id="dot-product-calculation" class="font-mono text-sm math-expression"></div>
+                    </div>
+                    
+                    <div class="calculation-step">
+                        <h4 class="font-semibold text-fuchsia-400 mb-2">Step 2: Magnitude Analysis</h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <h5 class="text-sm font-medium text-cyan-300">Vector A Magnitude</h5>
+                                <div id="magnitude-calculation-a" class="font-mono text-sm math-expression"></div>
+                            </div>
+                            <div>
+                                <h5 class="text-sm font-medium text-cyan-300">Vector B Magnitude</h5>
+                                <div id="magnitude-calculation-b" class="font-mono text-sm math-expression"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="calculation-step">
+                        <h4 class="font-semibold text-fuchsia-400 mb-2">Step 3: Cosine Similarity Index</h4>
+                        <div id="cosine-calculation" class="font-mono text-sm math-expression"></div>
+                    </div>
+                </div>
+                
+                <div id="similarity-results" class="mt-8 text-center hidden">
+                    <h3 class="text-xl font-semibold text-fuchsia-400">Cosine Similarity Index</h3>
+                    <p id="similarity-score" class="text-5xl font-bold my-2">0.00</p>
+                    <div class="w-full max-w-md mx-auto bg-zinc-800 rounded-full h-4 mt-4">
+                        <div id="similarity-bar" class="h-4 rounded-full smooth-transition" style="width: 0%;"></div>
+                    </div>
+                    <p id="similarity-text" class="mt-4 text-zinc-400"></p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const embedButton = document.getElementById('embed-button');
+    const textInput = document.getElementById('text-input');
+    const vectorContainer = document.getElementById('vector-container');
+    const explanation = document.getElementById('explanation');
+    const dimensionCount = document.getElementById('dimension-count');
+    const magnitudeDisplay = document.getElementById('magnitude');
+    
+    const similarityButton = document.getElementById('similarity-button');
+    const textInputA = document.getElementById('text-input-a');
+    const textInputB = document.getElementById('text-input-b');
+    const magnitudeA = document.getElementById('magnitude-a');
+    const magnitudeB = document.getElementById('magnitude-b');
+    const calculationSteps = document.getElementById('calculation-steps');
+    const dotProductCalculation = document.getElementById('dot-product-calculation');
+    const magnitudeCalculationA = document.getElementById('magnitude-calculation-a');
+    const magnitudeCalculationB = document.getElementById('magnitude-calculation-b');
+    const cosineCalculation = document.getElementById('cosine-calculation');
+    const similarityResults = document.getElementById('similarity-results');
+    const similarityScore = document.getElementById('similarity-score');
+    const similarityBar = document.getElementById('similarity-bar');
+    const similarityText = document.getElementById('similarity-text');
+
+    const EMBEDDING_DIMENSIONS = 20; // Reduced for better visualization
+
+    // Simple deterministic hash function
+    const stringToSeed = (str) => {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) {
+            hash = ((hash << 5) - hash) + str.charCodeAt(i);
+            hash |= 0; // Convert to 32-bit integer
+        }
+        return hash;
+    };
+
+    // Deterministic pseudo-random number generator
+    const pseudoRandom = (seed) => {
+        return () => {
+            seed = (seed * 9301 + 49297) % 233280;
+            return seed / 233280;
+        };
+    };
+
+    const generateEmbedding = (text) => {
+        const textToEmbed = text.trim();
+        if (!textToEmbed) {
+            return { values: [], magnitude: 0 };
+        }
+        
+        const seed = stringToSeed(textToEmbed);
+        const rng = pseudoRandom(seed);
+        const values = [];
+        
+        for (let i = 0; i < EMBEDDING_DIMENSIONS; i++) {
+            values.push((rng() - 0.5) * 2);
+        }
+        
+        // Calculate magnitude
+        const magnitude = Math.sqrt(values.reduce((sum, val) => sum + val * val, 0));
+        
+        return { values, magnitude };
+    };
+
+    const displayEmbedding = (text) => {
+        const embedding = generateEmbedding(text);
+        dimensionCount.textContent = embedding.values.length;
+        magnitudeDisplay.textContent = embedding.magnitude.toFixed(2);
+        
+        // Display the vector values
+        let html = '';
+        embedding.values.forEach((value, index) => {
+            html += `<div class="vector-cell" title="Dimension ${index}: ${value.toFixed(2)}">${value.toFixed(1)}</div>`;
+            if ((index + 1) % 10 === 0) html += '<br>';
+        });
+        vectorContainer.innerHTML = html;
+        
+        explanation.classList.remove('hidden');
+    };
+
+    const calculateCosineSimilarity = (vecA, vecB) => {
+        if (!vecA || !vecB || vecA.length !== vecB.length || vecA.length === 0) {
+            return { similarity: 0, dotProduct: 0, magA: 0, magB: 0 };
+        }
+        
+        let dotProduct = 0;
+        let magA = 0;
+        let magB = 0;
+        
+        for (let i = 0; i < vecA.length; i++) {
+            dotProduct += vecA[i] * vecB[i];
+            magA += vecA[i] * vecA[i];
+            magB += vecB[i] * vecB[i];
+        }
+        
+        magA = Math.sqrt(magA);
+        magB = Math.sqrt(magB);
+        
+        if (magA === 0 || magB === 0) {
+            return { similarity: 0, dotProduct: 0, magA: 0, magB: 0 };
+        }
+        
+        const similarity = dotProduct / (magA * magB);
+        return { similarity, dotProduct, magA, magB };
+    };
+
+    const calculateSimilarity = () => {
+        const embeddingA = generateEmbedding(textInputA.value);
+        const embeddingB = generateEmbedding(textInputB.value);
+        
+        magnitudeA.textContent = embeddingA.magnitude.toFixed(2);
+        magnitudeB.textContent = embeddingB.magnitude.toFixed(2);
+        
+        const { similarity, dotProduct, magA, magB } = calculateCosineSimilarity(
+            embeddingA.values, 
+            embeddingB.values
+        );
+        
+        // Show calculation steps
+        calculationSteps.classList.remove('hidden');
+        
+        // Dot product calculation
+        let dotProductHtml = `<span class="math-expression">A·B <span class="math-operator">=</span> </span>`; // Base expression text
+        for (let i = 0; i < Math.min(5, embeddingA.values.length); i++) {
+            dotProductHtml += `<span class="math-operator">(</span><span class="math-vector">${embeddingA.values[i].toFixed(2)}</span> <span class="math-operator">×</span> <span class="math-vector">${embeddingB.values[i].toFixed(2)}</span><span class="math-operator">)</span>`;
+            if (i < Math.min(5, embeddingA.values.length) - 1) dotProductHtml += ` <span class="math-operator">+</span> `;
+        }
+        if (embeddingA.values.length > 5) dotProductHtml += ` <span class="math-operator">+ ... +</span> <span class="math-operator">(</span><span class="math-vector">Aₙ</span> <span class="math-operator">×</span> <span class="math-vector">Bₙ</span><span class="math-operator">)</span>`;
+        dotProductHtml += ` <span class="math-operator">=</span> <span class="math-highlight">${dotProduct.toFixed(4)}</span>`;
+        dotProductCalculation.innerHTML = dotProductHtml;
+        
+        // Magnitude calculations
+        magnitudeCalculationA.innerHTML = `<span class="math-expression">‖A‖ <span class="math-operator">=</span> √<span class="math-operator">[</span></span>`;
+        for (let i = 0; i < Math.min(5, embeddingA.values.length); i++) {
+            magnitudeCalculationA.innerHTML += `<span class="math-operator">(</span><span class="math-vector">${embeddingA.values[i].toFixed(2)}</span><span class="math-operator">)</span><span class="math-operator">²</span>`;
+            if (i < Math.min(5, embeddingA.values.length) - 1) magnitudeCalculationA.innerHTML += ` <span class="math-operator">+</span> `;
+        }
+        if (embeddingA.values.length > 5) magnitudeCalculationA.innerHTML += ` <span class="math-operator">+ ... +</span> <span class="math-operator">(</span><span class="math-vector">Aₙ</span><span class="math-operator">)</span><span class="math-operator">²</span>`;
+        magnitudeCalculationA.innerHTML += `<span class="math-operator">]</span> <span class="math-operator">=</span> <span class="math-highlight">${magA.toFixed(4)}</span>`;
+        
+        magnitudeCalculationB.innerHTML = `<span class="math-expression">‖B‖ <span class="math-operator">=</span> √<span class="math-operator">[</span></span>`;
+        for (let i = 0; i < Math.min(5, embeddingB.values.length); i++) {
+            magnitudeCalculationB.innerHTML += `<span class="math-operator">(</span><span class="math-vector">${embeddingB.values[i].toFixed(2)}</span><span class="math-operator">)</span><span class="math-operator">²</span>`;
+            if (i < Math.min(5, embeddingB.values.length) - 1) magnitudeCalculationB.innerHTML += ` <span class="math-operator">+</span> `;
+        }
+        if (embeddingB.values.length > 5) magnitudeCalculationB.innerHTML += ` <span class="math-operator">+ ... +</span> <span class="math-operator">(</span><span class="math-vector">Bₙ</span><span class="math-operator">)</span><span class="math-operator">²</span>`;
+        magnitudeCalculationB.innerHTML += `<span class="math-operator">]</span> <span class="math-operator">=</span> <span class="math-highlight">${magB.toFixed(4)}</span>`;
+        
+        // Cosine similarity calculation
+        cosineCalculation.innerHTML = `<span class="math-expression">cos(θ) <span class="math-operator">=</span> A·B <span class="math-operator">/</span> (‖A‖ <span class="math-operator">×</span> ‖B‖) <span class="math-operator">=</span> <span class="math-highlight">${dotProduct.toFixed(4)}</span> <span class="math-operator">/</span> (<span class="math-highlight">${magA.toFixed(4)}</span> <span class="math-operator">×</span> <span class="math-highlight">${magB.toFixed(4)}</span>) <span class="math-operator">=</span> <span class="math-highlight">${similarity.toFixed(4)}</span></span>`;
+        
+        // Display results
+        similarityResults.classList.remove('hidden');
+        const percentage = Math.max(0, Math.round(similarity * 100));
+        similarityScore.textContent = similarity.toFixed(4);
+        similarityBar.style.width = `${percentage}%`;
+
+        let textFeedback = '';
+        if (similarity > 0.8) textFeedback = "These data streams are highly congruent.";
+        else if (similarity > 0.6) textFeedback = "These data streams exhibit significant correlation.";
+        else if (similarity > 0.4) textFeedback = "These data streams share thematic resonance.";
+        else if (similarity > 0.2) textFeedback = "These data streams possess minor conceptual links.";
+        else textFeedback = "These data streams lack significant conceptual overlap.";
+        similarityText.textContent = textFeedback;
+    };
+
+    embedButton.addEventListener('click', () => {
+        displayEmbedding(textInput.value);
+    });
+
+    similarityButton.addEventListener('click', calculateSimilarity);
+    
+    // Initialize with default values
+    displayEmbedding(textInput.value);
+});
+</script>
+
+</body>
+</html>
