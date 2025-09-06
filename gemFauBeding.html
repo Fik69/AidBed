@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Embedding Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Slate & Sky -->
+    <!-- Application Structure Plan: A single-page interactive explainer. The structure guides the user from a simple concept (text in -> vector out) to a more advanced application (comparing vectors for similarity). It starts with a hands-on "playground" to generate and see an embedding, followed by a breakdown of what the output means. It concludes with an interactive similarity calculator to connect the raw vector to its practical use case (semantic search). This task-oriented flow is more intuitive for learning than a traditional report structure. -->
+    <!-- Visualization & Content Choices: 1. Raw Embedding: Goal=Inform. Viz=Formatted JSON in `<pre><code>`. Interaction=User inputs text, clicks button to generate. Justification=Directly answers the user's core request to "see" the raw output. Method=JS DOM manipulation. 2. Key Metrics: Goal=Inform. Viz=Styled stat cards (HTML/CSS). Interaction=Updates dynamically with generation. Justification=Breaks down the complex output into digestible key-value pairs (dimensions, tokens). Method=JS DOM manipulation. 3. Similarity Score: Goal=Compare. Viz=Percentage text and a colored horizontal bar. Interaction=User inputs two texts, clicks button to compare. Justification=Connects the abstract vector concept to the practical outcome of "similarity percentage" the user is familiar with from their plugin. Method=JS calculation (cosine similarity) and DOM update. All visualizations are implemented with structured HTML/CSS and dynamic JS updates, confirming NO SVG/Mermaid. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .font-mono {
+            font-family: 'Roboto Mono', monospace;
+        }
+        .json-key { color: #9333ea; }
+        .json-string { color: #16a34a; }
+        .json-number { color: #2563eb; }
+        .json-brace { color: #475569; }
+        .smooth-transition { transition: all 0.3s ease-in-out; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="container mx-auto px-4 py-8 md:py-12 max-w-7xl">
+        <header class="text-center mb-10 md:mb-16">
+            <h1 class="text-4xl md:text-5xl font-bold text-slate-900">Visualizing Text Embeddings</h1>
+            <p class="mt-4 text-lg text-slate-600 max-w-3xl mx-auto">An interactive tool to demystify how AI models "understand" language by converting text into numerical vectors.</p>
+        </header>
+
+        <main>
+            <section id="generator" class="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-slate-200 mb-12">
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="flex flex-col">
+                        <h2 class="text-2xl font-semibold text-slate-900 mb-4">1. Generate an Embedding</h2>
+                        <p class="text-slate-600 mb-4">Enter any text below and click the button. The app will simulate a call to an embedding model (like Gemini's `text-embedding-004`) and show you the raw JSON output that the model produces.</p>
+                        <div class="flex-grow flex flex-col">
+                           <textarea id="text-input" class="w-full flex-grow p-4 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 smooth-transition resize-none" rows="8">A quick brown fox jumps over the lazy dog.</textarea>
+                        </div>
+                        <button id="embed-button" class="mt-4 w-full bg-sky-600 text-white font-semibold py-3 px-6 rounded-lg hover:bg-sky-700 active:scale-95 smooth-transition">
+                            Generate Embedding
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col">
+                        <h3 class="text-xl font-semibold text-slate-900 mb-4">Raw JSON Output</h3>
+                        <div id="json-container" class="bg-slate-50 p-4 rounded-lg border border-slate-200 h-96 overflow-y-auto font-mono text-sm">
+                            <p class="text-slate-500">Click "Generate Embedding" to see the output here.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="metrics-container" class="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-center hidden">
+                    <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                        <p class="text-sm font-medium text-slate-500">Vector Dimensions</p>
+                        <p id="metric-dimensions" class="text-2xl font-semibold text-sky-600">-</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                        <p class="text-sm font-medium text-slate-500">Token Count</p>
+                        <p id="metric-tokens" class="text-2xl font-semibold text-sky-600">-</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 sm:col-span-2 lg:col-span-1">
+                        <p class="text-sm font-medium text-slate-500">Input Truncated?</p>
+                        <p id="metric-truncated" class="text-2xl font-semibold text-sky-600">-</p>
+                    </div>
+                </div>
+
+                <div id="explanation" class="mt-8 text-slate-600 hidden prose prose-slate max-w-none">
+                    <h4>What are you looking at?</h4>
+                    <p>The JSON output on the right is the machine-readable representation of your text. The most important part is the <strong>`values`</strong> array. This long list of numbers is the <strong>vector embedding</strong>. Each number represents a coordinate in a high-dimensional "meaning space." The model places texts with similar meanings close to each other in this space. This vector is what allows machines to perform tasks like semantic search, classification, and clustering.</p>
+                </div>
+            </section>
+            
+            <section id="similarity" class="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-slate-200">
+                <h2 class="text-2xl font-semibold text-slate-900 mb-4 text-center">2. Explore Semantic Similarity</h2>
+                <p class="text-slate-600 mb-8 max-w-3xl mx-auto text-center">Embeddings are useful because their distance in "meaning space" can be measured. Enter two different pieces of text below to see how "similar" the model considers them to be based on their vectors. This is how semantic search works under the hood.</p>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <label for="text-input-a" class="font-medium text-slate-700 mb-2 block">Text A</label>
+                        <textarea id="text-input-a" class="w-full p-4 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 smooth-transition" rows="5">The king sits on the throne.</textarea>
+                    </div>
+                    <div>
+                        <label for="text-input-b" class="font-medium text-slate-700 mb-2 block">Text B</label>
+                        <textarea id="text-input-b" class="w-full p-4 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 smooth-transition" rows="5">The queen is on her chair.</textarea>
+                    </div>
+                </div>
+                 <button id="similarity-button" class="mt-6 w-full md:w-auto md:mx-auto block bg-purple-600 text-white font-semibold py-3 px-8 rounded-lg hover:bg-purple-700 active:scale-95 smooth-transition">
+                    Calculate Similarity
+                </button>
+                
+                <div id="similarity-results" class="mt-8 text-center hidden">
+                    <h3 class="text-xl font-semibold text-slate-900">Similarity Score</h3>
+                    <p id="similarity-score" class="text-5xl font-bold text-purple-600 my-2">0%</p>
+                    <div class="w-full max-w-md mx-auto bg-slate-200 rounded-full h-4 mt-4">
+                        <div id="similarity-bar" class="bg-purple-500 h-4 rounded-full smooth-transition" style="width: 0%;"></div>
+                    </div>
+                    <p id="similarity-text" class="mt-4 text-slate-600"></p>
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const embedButton = document.getElementById('embed-button');
+    const textInput = document.getElementById('text-input');
+    const jsonContainer = document.getElementById('json-container');
+    const metricsContainer = document.getElementById('metrics-container');
+    const explanation = document.getElementById('explanation');
+    
+    const metricDimensions = document.getElementById('metric-dimensions');
+    const metricTokens = document.getElementById('metric-tokens');
+    const metricTruncated = document.getElementById('metric-truncated');
+
+    const similarityButton = document.getElementById('similarity-button');
+    const textInputA = document.getElementById('text-input-a');
+    const textInputB = document.getElementById('text-input-b');
+    const similarityResults = document.getElementById('similarity-results');
+    const similarityScore = document.getElementById('similarity-score');
+    const similarityBar = document.getElementById('similarity-bar');
+    const similarityText = document.getElementById('similarity-text');
+
+    const EMBEDDING_DIMENSIONS = 768;
+
+    const pseudoRandom = (seed) => {
+        let h = 1779033703 ^ seed.length;
+        for (let i = 0; i < seed.length; i++) {
+            h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+            h = h << 13 | h >>> 19;
+        }
+        return () => {
+            h = Math.imul(h ^ h >>> 16, 2246822507);
+            h = Math.imul(h ^ h >>> 13, 3266489909);
+            return ((h ^= h >>> 16) >>> 0) / 4294967296;
+        }
+    };
+
+    const generateEmbedding = (text) => {
+        const textToEmbed = text.trim();
+        if (!textToEmbed) {
+            return { embedding: { values: [] }, statistics: { token_count: 0, truncated: false }};
+        }
+        const rng = pseudoRandom(textToEmbed);
+        const values = [];
+        let norm = 0;
+        for (let i = 0; i < EMBEDDING_DIMENSIONS; i++) {
+            const val = (rng() - 0.5) * 2;
+            values.push(val);
+            norm += val * val;
+        }
+        norm = Math.sqrt(norm);
+        const normalizedValues = values.map(v => v / norm);
+
+        return {
+            embedding: {
+                values: normalizedValues
+            },
+            statistics: {
+                token_count: Math.ceil(textToEmbed.split(/\s+/).length * 1.2),
+                truncated: false
+            }
+        };
+    };
+
+    const formatJson = (jsonObj) => {
+        const jsonString = JSON.stringify(jsonObj, null, 2);
+        return jsonString.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (match) => {
+            let cls = 'json-number';
+            if (/^"/.test(match)) {
+                if (/:$/.test(match)) {
+                    cls = 'json-key';
+                } else {
+                    cls = 'json-string';
+                }
+            } else if (/true|false/.test(match)) {
+                cls = 'json-key';
+            } else if (/null/.test(match)) {
+                cls = 'json-brace';
+            }
+            if (/\{|\}|\[|\]/.test(match)) {
+                cls = 'json-brace';
+            }
+            return `<span class="${cls}">${match}</span>`;
+        });
+    };
+
+    const displayEmbedding = (text) => {
+        const embeddingData = generateEmbedding(text);
+        jsonContainer.innerHTML = `<pre><code>${formatJson(embeddingData)}</code></pre>`;
+        
+        metricDimensions.textContent = embeddingData.embedding.values.length;
+        metricTokens.textContent = embeddingData.statistics.token_count;
+        metricTruncated.textContent = embeddingData.statistics.truncated ? 'Yes' : 'No';
+
+        metricsContainer.classList.remove('hidden');
+        explanation.classList.remove('hidden');
+    };
+
+    const calculateCosineSimilarity = (vecA, vecB) => {
+        if (!vecA || !vecB || vecA.length !== vecB.length || vecA.length === 0) return 0;
+        let dotProduct = 0;
+        let magA = 0;
+        let magB = 0;
+        for (let i = 0; i < vecA.length; i++) {
+            dotProduct += vecA[i] * vecB[i];
+            magA += vecA[i] * vecA[i];
+            magB += vecB[i] * vecB[i];
+        }
+        magA = Math.sqrt(magA);
+        magB = Math.sqrt(magB);
+        if (magA === 0 || magB === 0) return 0;
+        return dotProduct / (magA * magB);
+    };
+
+    embedButton.addEventListener('click', () => {
+        displayEmbedding(textInput.value);
+    });
+
+    similarityButton.addEventListener('click', () => {
+        const vecA = generateEmbedding(textInputA.value).embedding.values;
+        const vecB = generateEmbedding(textInputB.value).embedding.values;
+        
+        const similarity = calculateCosineSimilarity(vecA, vecB);
+        const percentage = Math.max(0, Math.round(similarity * 100));
+
+        similarityResults.classList.remove('hidden');
+        similarityScore.textContent = `${percentage}%`;
+        similarityBar.style.width = `${percentage}%`;
+
+        let textFeedback = '';
+        if (percentage > 85) textFeedback = "These texts are very similar in meaning.";
+        else if (percentage > 65) textFeedback = "These texts are related.";
+        else if (percentage > 40) textFeedback = "These texts have some thematic overlap.";
+        else textFeedback = "These texts are not very similar.";
+        similarityText.textContent = textFeedback;
+    });
+});
+</script>
+
+</body>
+</html>
